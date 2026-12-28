@@ -1,11 +1,11 @@
 {
-  "name": "Guide Me",
-  "short_name": "Guide Me",
+  "name": "Help Pro",
+  "short_name": "Help Pro",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f5f7fa",
   "theme_color": "#176b5b",
-  "description": "Guide Me Islamic knowledge app",
+  "description": "Help Pro Islamic knowledge app",
   "icons": [
     {
       "src": "/icon.png",
