@@ -13,13 +13,26 @@ const app = express();
 
 const allowedOrigins = [
   "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://127.0.0.1:5173",
   "http://192.168.1.79:5173",
   process.env.FRONTEND_URL,
 ].filter((origin): origin is string => Boolean(origin));
 
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin(origin, callback) {
+      if (
+        !origin
+        || allowedOrigins.includes(origin)
+        || /^https?:\/\/(localhost|127\.0\.0\.1|\[[0-9a-f:]+\]|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?$/i.test(origin)
+      ) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error("Origin is not allowed by CORS"));
+    },
   })
 );
 app.use(express.json());
