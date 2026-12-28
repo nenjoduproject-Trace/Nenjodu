@@ -7,38 +7,40 @@
 }
 
 :root {
-  --primary: #631a86;
-  --primary-dark: #4b1268;
-  --secondary: #631a86;
-  --card-hover-text: #631a86;
-  --accent-green: #04AA6D;
-  --accent-green-dark: #038857;
-  --background: #f4eff8;
+  --primary: #173b63;
+  --primary-dark: #10284d;
+  --secondary: #18bfa3;
+  --card-hover-text: #173b63;
+  --accent-green: #18bfa3;
+  --accent-green-dark: #0e9f8a;
+  --background: #edf3f7;
   --card: #ffffff;
-  --text: #704b80;
-  --muted: #75627f;
-  --border: #e2d8eb;
+  --text: #173b63;
+  --muted: #718096;
+  --border: #d3dde8;
   --surface: #ffffff;
-  --surface-soft: #eee5f4;
+  --surface-soft: #edf3f8;
   --input: #ffffff;
   --on-primary: #ffffff;
   --doubt-card-text: #ffffff;
-  --hero-start: #eee5f4;
-  --hero-end: #faf8fc;
-  --featured-start: #321653;
-  --featured-end: #4a2a70;
-  --shadow: rgba(49, 27, 72, 0.12);
+  --hero-start: #173b63;
+  --hero-end: #10284d;
+  --featured-start: #10284d;
+  --featured-end: #173b63;
+  --shadow: rgba(16, 40, 77, 0.12);
 }
 
 :root[data-theme="dark"] {
   --primary: #ffd500;
   --primary-dark: #ffe45c;
   --secondary: #ffd500;
+  --accent-green: #ffd500;
+  --accent-green-dark: #e6c000;
   --card-hover-text: #d9b8f0;
-  --background: #1d1028;
+  --background: #2b193a;
   --card: #2b193a;
   --text: #fff2b3;
-  --muted: #cbb9d8;
+  --muted: #fff2b3;
   --border: #513766;
   --surface: #2b193a;
   --surface-soft: #3b254e;
@@ -81,6 +83,10 @@ html,
 body {
   margin-top: 0 !important;
   padding-top: 0 !important;
+}
+
+body {
+  top: 0 !important;
 }
 
 iframe.skiptranslate,
@@ -1019,6 +1025,43 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+
+.ask-form-actions {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ask-clear-chat-button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 19px;
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.ask-clear-chat-button:hover {
+  transform: scale(1.08);
+  color: var(--primary);
+}
+
+.ask-clear-chat-button:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ask-clear-chat-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .language-mismatch-backdrop {

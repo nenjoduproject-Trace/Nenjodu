@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBookAtlas, faCheck, faGlobe, faMagnifyingGlass, faMoon, faSun, faUser } from "@fortawesome/free-solid-svg-icons";
+import { faBookAtlas, faCheck, faGlobe, faMoon, faSun, faUser } from "@fortawesome/free-solid-svg-icons";
 import { useTheme } from "../context/ThemeContext";
 import { useGlobalLoading } from "../context/LoadingContext";
 
@@ -28,6 +28,23 @@ const languages = [
   { code: "hi", label: "Hindi" },
 ];
 
+const translatedLanguageScripts: Partial<Record<string, RegExp>> = {
+  ta: /[\u0B80-\u0BFF]/,
+  ml: /[\u0D00-\u0D7F]/,
+  te: /[\u0C00-\u0C7F]/,
+  kn: /[\u0C80-\u0CFF]/,
+  hi: /[\u0900-\u097F]/,
+};
+
+function hasGoogleTranslatedClass() {
+  return (
+    document.documentElement.classList.contains("translated-ltr") ||
+    document.documentElement.classList.contains("translated-rtl") ||
+    document.body.classList.contains("translated-ltr") ||
+    document.body.classList.contains("translated-rtl")
+  );
+}
+
 function getSavedLanguage() {
   const translationCookie = document.cookie
     .split("; ")
@@ -35,11 +52,10 @@ function getSavedLanguage() {
   const languageCode = translationCookie?.split("=")[1]?.split("/").filter(Boolean).at(-1);
 
   if (languageCode) {
-    return languages.find(({ code }) => code === languageCode)?.code ?? "ta";
+    return languages.find(({ code }) => code === languageCode)?.code ?? "en";
   }
 
-  document.cookie = "googtrans=/en/ta; path=/; max-age=31536000";
-  return "ta";
+  return "en";
 }
 
 function notifyLanguageChange(languageCode: string) {
@@ -50,7 +66,7 @@ function notifyLanguageChange(languageCode: string) {
 
 export default function Header() {
   const { theme, toggleTheme } = useTheme();
-  const { showLoadingFor } = useGlobalLoading();
+  const { beginLoading, isLoading } = useGlobalLoading();
   const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false);
   const [translatorStatus, setTranslatorStatus] = useState<"loading" | "ready" | "error">("loading");
   const [selectedLanguage, setSelectedLanguage] = useState(getSavedLanguage);
@@ -80,26 +96,13 @@ export default function Header() {
 
     initialTranslationText.current ??= root.textContent ?? "";
     const initialText = initialTranslationText.current;
-    const languageScripts: Record<string, RegExp> = {
-      ta: /[\u0B80-\u0BFF]/,
-      ml: /[\u0D00-\u0D7F]/,
-      te: /[\u0C00-\u0C7F]/,
-      kn: /[\u0C80-\u0CFF]/,
-      hi: /[\u0900-\u097F]/,
-    };
-    const expectedScript = languageScripts[selectedLanguage];
+    const expectedScript = translatedLanguageScripts[selectedLanguage];
     let settleTimer: number | undefined;
     let fallbackTimer: number | undefined;
     const checkTranslation = () => {
       const text = root.textContent ?? "";
-      const hasGoogleTranslatedClass =
-        document.documentElement.classList.contains("translated-ltr") ||
-        document.documentElement.classList.contains("translated-rtl") ||
-        document.body.classList.contains("translated-ltr") ||
-        document.body.classList.contains("translated-rtl");
-
       if (
-        !hasGoogleTranslatedClass ||
+        !hasGoogleTranslatedClass() ||
         text === initialText ||
         !expectedScript?.test(text)
       ) {
@@ -202,13 +205,6 @@ export default function Header() {
   }, [isLanguageMenuOpen]);
 
   const selectLanguage = (languageCode: string) => {
-    if (languageCode === "en") {
-      document.cookie = "googtrans=/en/en; path=/; max-age=31536000";
-      showLoadingFor();
-      window.location.reload();
-      return;
-    }
-
     const translateSelect = document.querySelector<HTMLSelectElement>(
       "#google_translate_element select.goog-te-combo",
     );
@@ -217,37 +213,136 @@ export default function Header() {
       return;
     }
 
-    showLoadingFor();
-    translateSelect.value = languageCode;
-    translateSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    const releaseLoading = beginLoading();
     setSelectedLanguage(languageCode);
     setIsLanguageMenuOpen(false);
     notifyLanguageChange(languageCode);
+
+    window.requestAnimationFrame(() => {
+      const root = document.querySelector(".app-body") ?? document.getElementById("root");
+      const initialText = root?.textContent ?? "";
+      const wasTranslated = hasGoogleTranslatedClass();
+      const expectedScript = translatedLanguageScripts[languageCode];
+      let settleTimer: number | undefined;
+      let fallbackTimer: number | undefined;
+      let isFinished = false;
+      let observer: MutationObserver;
+
+      const finishLoading = (error?: string) => {
+        if (isFinished) return;
+        isFinished = true;
+        observer.disconnect();
+        window.clearTimeout(settleTimer);
+        window.clearTimeout(fallbackTimer);
+        if (error) console.error(error);
+        releaseLoading();
+      };
+
+      const checkTranslation = () => {
+        const currentText = root?.textContent ?? "";
+        const translated = hasGoogleTranslatedClass();
+        const textChanged = currentText !== initialText;
+        const languageApplied =
+          languageCode === "en"
+            ? !translated && textChanged
+            : translated && textChanged && !!expectedScript?.test(currentText);
+
+        if (!languageApplied) {
+          if (languageCode !== "en" || wasTranslated) {
+            window.clearTimeout(settleTimer);
+          }
+          return;
+        }
+
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => finishLoading(), 1000);
+      };
+
+      observer = new MutationObserver(checkTranslation);
+      if (root) {
+        observer.observe(root, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+      }
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+      observer.observe(document.body, {
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+      fallbackTimer = window.setTimeout(
+        () => finishLoading("The selected page language was not applied in time."),
+        30000,
+      );
+
+      const savedLanguage = document.cookie
+        .split("; ")
+        .find((cookie) => cookie.startsWith("googtrans="))
+        ?.split("=")[1]
+        ?.split("/")
+        .filter(Boolean)
+        .at(-1);
+      if (languageCode !== "en" && !wasTranslated && savedLanguage === languageCode) {
+        document.cookie = "googtrans=; path=/; max-age=0";
+      }
+
+      translateSelect.value = languageCode;
+      translateSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      if (languageCode === "en" && !wasTranslated) {
+        settleTimer = window.setTimeout(() => finishLoading(), 1200);
+      }
+      checkTranslation();
+    });
   };
 
   return (
     <header className="header">
 
-      <div className="logo-area">
+      <Link to="/" className="logo-area" aria-label="Help Pro home">
         <div className="logo-icon" aria-hidden="true"><FontAwesomeIcon icon={faBookAtlas} /></div>
+        <img className="mobile-logo-image" src="/favicon.png" alt="Help Pro" />
 
-        <div>
-          <h2>GuideMe Pro</h2>
+        <div className="logo-copy">
+          <h2>Help Pro</h2>
           <span>Learn • Ask • Practice</span>
         </div>
-      </div>
+      </Link>
 
-      <nav className="desktop-nav">
-
-        <Link to="/search" className="header-icon-button" aria-label="Search" title="Search">
-          <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
-        </Link>
+      <nav className="desktop-nav" inert={isLoading}>
 
         <button
           type="button"
           className="theme-toggle"
           onClick={() => {
-            showLoadingFor();
+            const releaseLoading = beginLoading();
+            const nextTheme = theme === "light" ? "dark" : "light";
+            let isFinished = false;
+            let fallbackTimer: number;
+            const observer = new MutationObserver(() => {
+              if (document.documentElement.dataset.theme !== nextTheme || isFinished) {
+                return;
+              }
+
+              isFinished = true;
+              observer.disconnect();
+              window.clearTimeout(fallbackTimer);
+              window.requestAnimationFrame(releaseLoading);
+            });
+            observer.observe(document.documentElement, {
+              attributes: true,
+              attributeFilter: ["data-theme"],
+            });
+            fallbackTimer = window.setTimeout(() => {
+              if (isFinished) return;
+              isFinished = true;
+              observer.disconnect();
+              console.error("The selected theme was not applied in time.");
+              releaseLoading();
+            }, 5000);
             toggleTheme();
           }}
           aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
@@ -289,7 +384,6 @@ export default function Header() {
               ))}
             </div>
           )}
-          <div id="google_translate_element" className="google-translate-widget" aria-hidden="true" />
         </div>
 
         <Link to="/admin" className="login-btn">
@@ -298,6 +392,8 @@ export default function Header() {
         </Link>
 
       </nav>
+
+      <div id="google_translate_element" className="google-translate-widget" aria-hidden="true" />
 
     </header>
   );

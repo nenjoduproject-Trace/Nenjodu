@@ -11,6 +11,7 @@ const articleList = [
   {
     section: "ISLAMIC / ESSAY",
     title: "Get to know this great man!",
+    author: "George Bernard Shaw",
     heading: "Read her Thoughts and Views about Islam",
     description: `You might be an atheist, someone indifferent to the concept of God, or a follower of one of the many religious doctrines that exist in the world today. You could be a communist, or someone who values democracy and individual human freedom. Regardless of who you are, what your religion or political ideology may be, or what your personal and social customs are, you must get to know this great man.\n
 It is this man whom the *Encyclopædia Britannica* describes as the "most successful of all religious personalities."\n
@@ -29,6 +30,7 @@ If you are still unaware of his message—which holds the power to profoundly in
   {
     section: "ISLAMIC / ESSAY",
     title: "Why do we call Prophet Muhammad a ‘Great Soul’ (Mahaan)?",
+    author: "C. N. Annadurai",
     heading: "Read her Thoughts and Views about Islam",
     description: ` The noble values of Islam are needed by today’s world—a world wandering in a wilderness of philosophies in search of light—even more urgently than they were ever needed in the past.\n
 “Islam is not merely a ‘religion’ (in the conventional sense); it is a profound ‘way of life’ (a complete code of conduct). It is embraced across various nations of the world. Because it is an exemplary way of life, many noble-minded individuals across the globe view Islam not just as a religion, but as a comprehensive path for living.\n
@@ -44,12 +46,13 @@ There can be no disagreement regarding the core tenets of a faith; however, when
 (Excerpts from a speech delivered by Arignar Anna at a commemoration of Prophet Muhammad, held on the Triplicane beach in Chennai on October 7, 1957.)`,
 translationLabel: "About the Author",
 translation:"Author:", 
-arabic: "Arignar Anna",
+arabic: "C. N. Annadurai",
  tip: "",
 },
     {
     section: "ISLAMIC / ESSAY",
-    title: "His success was not due to the power of the sword...!", 
+    title: "His success was not due to the power of the sword...!",
+    author: "Mahatma Gandhi",
     heading: "Read her Thoughts and Views about Islam",
     description: ` I was eager to learn about the life of one who, beyond any doubt, holds sway over the hearts of millions of people in human society today. As I delved into his life, I became more convinced than ever that it was not the sword that secured a preeminent place for Islam in the social order of that era.\n
 It was the Prophet’s unwavering simplicity, his profound humility—treating himself as an ordinary man—his steadfast adherence to every promise, his deep affection for his companions, his dauntless courage, and his absolute faith in God and in his own mission that accounted for his success. These qualities brought the forces of the world to the feet of the Prophet and his companions, enabling them to overcome every obstacle. It was these factors—and certainly not the power of the sword—that led to his monumental success.\N
@@ -81,7 +84,6 @@ export default function Article() {
           <h1>Islamic Article</h1>
           <p>Discover the views expressed about Islam by leaders and scholars from other religions.</p>
         </div>
-        <span className="purification-count">{stepTitles.length} Counts</span>
       </div>
 
       <div className="purification-layout">
@@ -95,19 +97,19 @@ export default function Article() {
           </div>
 
           <div className="purification-step-list">
-            {stepTitles.map((stepTitle, index) => (
+            {articleList.map((article, index) => (
               <button
                 className={`purification-step${activeStep === index ? " active" : ""}`}
                 type="button"
-                key={stepTitle}
+                key={article.title}
                 aria-current={activeStep === index ? "step" : undefined}
                 onClick={() => goToStep(index)}
               >
                 <span className="purification-step-number">{index + 1}</span>
                 <span className="purification-step-copy">
-                  <strong>{stepTitle}</strong>
+                  <strong>{article.title}</strong>
                   <small>
-                    Step {index + 1}: {index === 0 ? "Niyyah & Bismillah" : "Add a short description"}
+                    Author: {article.author}
                   </small>
                 </span>
                 <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />

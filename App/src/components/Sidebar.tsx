@@ -8,7 +8,7 @@ export default function Sidebar() {
     { path: "/", icon: faHouse, label: "Home" },
     { path: "/explore", icon: faCompass, label: "Learn about Islam" },
     { path: "/practice", icon: faDailymotion, label: "Daily Practice" },
-    { path: "/quran", icon: faBookOpen, label: "Recite Quran" },
+    { path: "/quran", icon: faBookOpen, label: "Recite At-Tibyan" },
     { path: "/search", icon: faMagnifyingGlass, label: "Search" },
     { path: "/about", icon: faCircleUser, label: "About" },
   ];
@@ -35,9 +35,9 @@ export default function Sidebar() {
 
       <div className="sidebar-bottom">
 
-        <NavLink to="/admin" className="sidebar-link">
+        <NavLink to="/settings" className="sidebar-link">
           <FontAwesomeIcon icon={faGear} className="sidebar-fa-icon" aria-hidden="true" />
-          Admin
+          Settings
         </NavLink>
 
       </div>

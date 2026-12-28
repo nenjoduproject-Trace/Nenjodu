@@ -8,6 +8,7 @@ import Quran from "../pages/Quran/Quran";
 import Search from "../pages/Search/Search";
 import About from "../pages/About/About";
 import Admin from "../pages/Admin/Admin";
+import Settings from "../pages/Settings/Settings";
 
 import Explore from "../pages/Explore/Explore";
 import Topic from "../pages/Explore/Topic";
@@ -50,6 +51,7 @@ export default function AppRoutes() {
         <Route path="/search" element={<Search />} />
         <Route path="/about" element={<About />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/settings" element={<Settings />} />
       </Route>
     </Routes>
   );

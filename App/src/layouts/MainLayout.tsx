@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import type { MouseEvent } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { faCircleXmark } from "@fortawesome/free-regular-svg-icons";
 import { useGlobalLoading } from "../context/LoadingContext";
 import Header from "../components/Header";
@@ -57,15 +56,6 @@ export default function MainLayout() {
     }
   }
 
-  function goBack() {
-    const historyIndex = window.history.state?.idx;
-    if (typeof historyIndex === "number" && historyIndex > 0) {
-      navigate(-1);
-      return;
-    }
-    navigate("/");
-  }
-
   return (
     <div className="app" onClickCapture={handleLoadingInteraction}>
 
@@ -76,18 +66,53 @@ export default function MainLayout() {
         <Sidebar />
 
         <main className="main-content">
-          {location.pathname !== "/" && (
-            <button
-              type="button"
-              className="mobile-back-button"
-              onClick={goBack}
-              aria-label="Go back"
-            >
-              <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
-            </button>
-          )}
           <Outlet />
         </main>
+
+        {isLoading && (
+          <>
+            <div className="global-loading-overlay" role="status" aria-label="Loading">
+              <img src="/assets/Load_Sandclock.gif" alt="Loading" />
+            </div>
+            <div className="mobile-loading-skeleton" role="status" aria-label="Loading page">
+              <div className="mobile-skeleton-content" aria-hidden="true">
+                <div className="mobile-skeleton-heading">
+                  <span className="mobile-skeleton-block mobile-skeleton-eyebrow" />
+                  <span className="mobile-skeleton-block mobile-skeleton-title" />
+                  <span className="mobile-skeleton-block mobile-skeleton-description" />
+                </div>
+                <div className="mobile-skeleton-feature">
+                  <span className="mobile-skeleton-block mobile-skeleton-eyebrow" />
+                  <span className="mobile-skeleton-block mobile-skeleton-feature-title" />
+                  <span className="mobile-skeleton-block mobile-skeleton-feature-copy" />
+                  <span className="mobile-skeleton-block mobile-skeleton-button" />
+                </div>
+                <div className="mobile-skeleton-options">
+                  {[0, 1, 2, 3].map((item) => (
+                    <div className="mobile-skeleton-option" key={item}>
+                      <span className="mobile-skeleton-block mobile-skeleton-option-icon" />
+                      <span className="mobile-skeleton-block mobile-skeleton-option-title" />
+                      <span className="mobile-skeleton-block mobile-skeleton-option-copy" />
+                    </div>
+                  ))}
+                </div>
+                <div className="mobile-skeleton-section-heading">
+                  <span className="mobile-skeleton-block mobile-skeleton-section-title" />
+                  <span className="mobile-skeleton-block mobile-skeleton-section-action" />
+                </div>
+                <div className="mobile-skeleton-list">
+                  {[0, 1, 2].map((item) => (
+                    <div className="mobile-skeleton-list-item" key={item}>
+                      <span className="mobile-skeleton-block mobile-skeleton-list-icon" />
+                      <span className="mobile-skeleton-block mobile-skeleton-list-copy" />
+                      <span className="mobile-skeleton-block mobile-skeleton-list-arrow" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
 
       </div>
 
@@ -122,12 +147,6 @@ export default function MainLayout() {
           <img src="/chatbot.gif" alt="" aria-hidden="true" />
         )}
       </button>
-
-      {isLoading && (
-        <div className="global-loading-overlay" role="status" aria-label="Loading">
-          <img src="/assets/Load_Sandclock.gif" alt="Loading" />
-        </div>
-      )}
 
     </div>
   );

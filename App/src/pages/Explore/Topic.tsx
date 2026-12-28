@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { getCategories, type Category } from "../../services/categoryService";
+import { useParams } from "react-router-dom";
+import { fallbackCategories, getCategories, type Category } from "../../services/categoryService";
 import { useGlobalLoading } from "../../context/LoadingContext";
 import Article from "./Article";
 import Belief from "./Belief";
 
 export default function Topic() {
   const { slug } = useParams();
-  const [category, setCategory] = useState<Category | null>(null);
-  const [loading, setLoading] = useState(true);
+  const slugCategory = fallbackCategories.find((item) => item.slug === slug);
+  const [category, setCategory] = useState<Category | null>(slugCategory ?? null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { beginLoading } = useGlobalLoading();
 
@@ -20,7 +21,9 @@ export default function Topic() {
         setCategory(categories.find((item) => item.slug === slug) ?? null);
       } catch (loadError) {
         console.error(loadError);
-        setError("Unable to load this topic.");
+        if (!slugCategory) {
+          setError("Unable to load this topic.");
+        }
       } finally {
         setLoading(false);
         endLoading();
@@ -42,7 +45,6 @@ export default function Topic() {
     return (
       <div className="page">
         <h2>Topic not found.</h2>
-        <Link to="/explore">Back to Explore</Link>
       </div>
     );
   }
@@ -58,7 +60,6 @@ export default function Topic() {
           <h1>{category.name}</h1>
           <p>{category.description}</p>
         </div>
-        <Link to="/explore" className="text-link">← Back to Explore</Link>
       </div>
     );
 }

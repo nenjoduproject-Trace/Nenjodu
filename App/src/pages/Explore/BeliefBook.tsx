@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { getBeliefList, type BeliefBooks } from "../../services/categoryService";
@@ -51,14 +51,12 @@ export default function BeliefBook() {
     return (
       <div className="page">
         <h2>{error || "Book not found."}</h2>
-        <Link to="/Explore/belief" className="text-link">Back to Belief</Link>
       </div>
     );
   }
 
   return (
     <div className="page belief-reading-page">
-      <Link to="/Explore/belief" className="text-link">← Back to Belief</Link>
       <header className="belief-reading-header">
         <img src={book.imageURL} alt={`${book.book_name} book cover`} />
         <div>

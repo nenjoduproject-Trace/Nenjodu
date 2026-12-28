@@ -2,6 +2,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faLeanpub } from "@fortawesome/free-brands-svg-icons";
+import { faEraser } from "@fortawesome/free-solid-svg-icons";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import {
@@ -45,7 +46,7 @@ function getPageLanguage(): string {
   const translationCookie = document.cookie
     .split("; ")
     .find((cookie) => cookie.startsWith("googtrans="));
-  return translationCookie?.split("/").filter(Boolean).at(-1) ?? "ta";
+  return translationCookie?.split("/").filter(Boolean).at(-1) ?? "en";
 }
 
 const questionPlaceholders: Record<string, string> = {
@@ -151,15 +152,11 @@ interface ConversationEntry {
 
 const ConversationEntryView = memo(function ConversationEntryView({
   entry,
-  question,
-  questionTranslationError,
   isTyping,
   showFullText,
   onComplete,
 }: {
   entry: ConversationEntry;
-  question: string;
-  questionTranslationError?: string;
   isTyping: boolean;
   showFullText: boolean;
   onComplete: () => void;
@@ -170,10 +167,7 @@ const ConversationEntryView = memo(function ConversationEntryView({
       hidden={entry.hidden}
       data-loading={entry.loading}
     >
-      <h3 className="answer-question-title">{question}</h3>
-      {questionTranslationError && (
-        <p className="ask-error" role="status">{questionTranslationError}</p>
-      )}
+      <h3 className="answer-question-title">{entry.question}</h3>
       <p className="ask-loading" role="status">
         <FontAwesomeIcon
           icon={faLeanpub}
@@ -256,15 +250,11 @@ export default function Ask() {
   } | null>(null);
   const [typingAnswerId, setTypingAnswerId] = useState<number | null>(null);
   const [pageLanguage, setPageLanguage] = useState(getPageLanguage);
-  const [localizedQuestions, setLocalizedQuestions] = useState<
-    Record<number, { language: string; text: string }>
-  >({});
-  const [questionTranslationErrors, setQuestionTranslationErrors] = useState<
-    Record<number, { language: string; message: string }>
-  >({});
   const [translationActive, setTranslationActive] = useState(
     () => getPageLanguage() !== "en",
   );
+  const [suggestionTranslationLoading, setSuggestionTranslationLoading] = useState(false);
+  const [suggestionTranslationError, setSuggestionTranslationError] = useState("");
   const { beginLoading } = useGlobalLoading();
   const [error, setError] = useState("");
   const nextEntryId = useRef(
@@ -274,8 +264,17 @@ export default function Ask() {
     ),
   );
   const chatGeneration = useRef(0);
-  const questionTranslations = useRef(new Map<string, string>());
   const finishTypingAnswer = useCallback(() => setTypingAnswerId(null), []);
+  const clearChat = useCallback(() => {
+    chatGeneration.current += 1;
+    sessionStorage.removeItem(CHAT_STORAGE_KEY);
+    setQuestion("");
+    setConversation([]);
+    setTypingAnswerId(null);
+    setLanguageMismatch(null);
+    setError("");
+    setSuggestionTranslationError("");
+  }, []);
 
   useEffect(() => {
     try {
@@ -289,18 +288,9 @@ export default function Ask() {
   }, [question, conversation]);
 
   useEffect(() => {
-    const clearChat = () => {
-      chatGeneration.current += 1;
-      sessionStorage.removeItem(CHAT_STORAGE_KEY);
-      setQuestion("");
-      setConversation([]);
-      setTypingAnswerId(null);
-      setError("");
-    };
-
     window.addEventListener("ask-chat-close", clearChat);
     return () => window.removeEventListener("ask-chat-close", clearChat);
-  }, []);
+  }, [clearChat]);
 
   useEffect(() => {
     const updateTranslationState = (event: Event) => {
@@ -319,52 +309,6 @@ export default function Ask() {
     return () =>
       window.removeEventListener("app-language-change", updateTranslationState);
   }, []);
-
-  useEffect(() => {
-    let active = true;
-    const visibleEntries = conversation.filter((entry) => !entry.hidden);
-
-    for (const entry of visibleEntries) {
-      const cacheKey = `${entry.id}:${pageLanguage}`;
-      if (
-        entry.questionLanguage === pageLanguage
-        || questionTranslations.current.has(cacheKey)
-      ) {
-        continue;
-      }
-
-      void translateQuestionForDisplay(entry.question, pageLanguage)
-        .then((translatedQuestion) => {
-          questionTranslations.current.set(cacheKey, translatedQuestion);
-          setLocalizedQuestions((questions) => ({
-            ...questions,
-            [entry.id]: { language: pageLanguage, text: translatedQuestion },
-          }));
-          if (active) {
-            setQuestionTranslationErrors((errors) => {
-              const { [entry.id]: _previousError, ...remainingErrors } = errors;
-              return remainingErrors;
-            });
-          }
-        })
-        .catch((translationError: unknown) => {
-          console.error("Unable to translate a previous Ask question:", translationError);
-          if (active) {
-            setQuestionTranslationErrors((errors) => ({
-              ...errors,
-              [entry.id]: {
-                language: pageLanguage,
-                message: "Unable to translate this question.",
-              },
-            }));
-          }
-        });
-    }
-
-    return () => {
-      active = false;
-    };
-  }, [conversation, pageLanguage]);
 
   async function handleAsk(
     selectedQuestion: string = question
@@ -456,10 +400,37 @@ export default function Ask() {
     }
   }
 
+  async function handleSuggestedQuestion(item: string) {
+    setError("");
+    setSuggestionTranslationError("");
+
+    if (pageLanguage === "en") {
+      setQuestion(item);
+      return;
+    }
+
+    setSuggestionTranslationLoading(true);
+    try {
+      const translatedQuestion = await translateQuestionForDisplay(
+        item,
+        pageLanguage,
+        "en",
+      );
+      setQuestion(translatedQuestion);
+    } catch (translationError: unknown) {
+      console.error("Unable to translate the selected suggested question:", translationError);
+      setSuggestionTranslationError(
+        "Unable to translate this suggested question. Please try again.",
+      );
+    } finally {
+      setSuggestionTranslationLoading(false);
+    }
+  }
+
   const popularQuestions = [
-    "What is the purpose of Salah?",
-    "How should Muslims treat their parents?",
-    "What does the Quran say about patience?",
+    "What is the purpose of Islam?",
+    "Why does Islam reject reincarnation?",
+    "Can people of all religions read the Quran?",
   ];
 
   return (
@@ -480,18 +451,6 @@ export default function Ask() {
               <ConversationEntryView
                 key={entry.id}
                 entry={entry}
-                question={
-                  entry.questionLanguage === pageLanguage
-                    ? entry.question
-                    : localizedQuestions[entry.id]?.language === pageLanguage
-                      ? localizedQuestions[entry.id].text
-                      : entry.question
-                }
-                questionTranslationError={
-                  questionTranslationErrors[entry.id]?.language === pageLanguage
-                    ? questionTranslationErrors[entry.id].message
-                    : undefined
-                }
                 isTyping={typingAnswerId === entry.id}
                 showFullText={
                   translationActive || restoredEntryIds.has(entry.id)
@@ -543,37 +502,49 @@ export default function Ask() {
 
           {error && <p className="ask-error">{error}</p>}
 
-          <button
-            className={
-              typingAnswerId !== null ? "ask-stop-btn" : "primary-btn"
-            }
-            type="submit"
-            disabled={loading}
-            data-typing={typingAnswerId !== null}
-          >
-            <span className="ask-submit-label">Get Answer →</span>
-            <span className="ask-searching-label">Searching...</span>
-            <span className="ask-stop-label">
-              <span className="ask-stop-icon" aria-hidden="true" />
-              Stop
-            </span>
-          </button>
+          <div className="ask-form-actions">
+            <button
+              className={
+                typingAnswerId !== null ? "ask-stop-btn" : "primary-btn"
+              }
+              type="submit"
+              disabled={loading}
+              data-typing={typingAnswerId !== null}
+            >
+              <span className="ask-submit-label">Get Answer →</span>
+              <span className="ask-searching-label">Searching...</span>
+              <span className="ask-stop-label">
+                <span className="ask-stop-icon" aria-hidden="true" />
+                Stop
+              </span>
+            </button>
+            <button
+              type="button"
+              className="ask-clear-chat-button"
+              aria-label="Clear previous questions and answers"
+              title="Clear previous questions and answers"
+              onClick={clearChat}
+              disabled={loading || suggestionTranslationLoading}
+            >
+              <FontAwesomeIcon icon={faEraser} aria-hidden="true" />
+            </button>
+          </div>
         </form>
       </div>
 
       <div className="suggested">
         <h3>Popular Questions</h3>
+        {suggestionTranslationError && (
+          <p className="ask-error" role="alert">{suggestionTranslationError}</p>
+        )}
 
         {popularQuestions.map((item) => (
           <button
             type="button"
             className="question"
             key={item}
-            onClick={() => {
-              setQuestion(item);
-              setError("");
-            }}
-            disabled={loading || typingAnswerId !== null}
+            onClick={() => void handleSuggestedQuestion(item)}
+            disabled={loading || typingAnswerId !== null || suggestionTranslationLoading}
           >
             {item}
           </button>

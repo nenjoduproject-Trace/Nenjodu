@@ -13,7 +13,7 @@ import {
   faScroll,
   faShieldHalved,
 } from "@fortawesome/free-solid-svg-icons";
-import { getCategories, type Category } from "../../services/categoryService";
+import { fallbackCategories, getCategories, type Category } from "../../services/categoryService";
 import { useGlobalLoading } from "../../context/LoadingContext";
 
 const categoryIcons = [
@@ -31,8 +31,8 @@ const categoryIcons = [
 
 export default function Explore() {
 
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<Category[]>(fallbackCategories);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { beginLoading } = useGlobalLoading();
 

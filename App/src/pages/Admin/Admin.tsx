@@ -21,7 +21,7 @@ export default function Admin() {
 
         <div className="dashboard-card">
           <span>📚</span>
-          <strong>1,250</strong>
+          <strong>3</strong>
           <small>Articles</small>
         </div>
 
@@ -33,14 +33,14 @@ export default function Admin() {
 
         <div className="dashboard-card">
           <span>💬</span>
-          <strong>532</strong>
+          <strong>50+</strong>
           <small>Questions</small>
         </div>
 
         <div className="dashboard-card">
           <span>👥</span>
-          <strong>4,820</strong>
-          <small>Users</small>
+          <strong>2+</strong>
+          <small>Users Portals</small>
         </div>
 
       </div>

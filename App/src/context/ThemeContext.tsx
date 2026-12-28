@@ -20,7 +20,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  const toggleTheme = () => setTheme((current) => current === "light" ? "dark" : "light");
+  const toggleTheme = () => setTheme((current) => current === "dark" ? "light" : "dark");
 
   return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;
 }

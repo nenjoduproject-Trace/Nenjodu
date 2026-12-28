@@ -1,51 +1,89 @@
 import { Link } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faBookOpen,
+  faCircleInfo,
+  faGear,
+  faHandsPraying,
+  faMagnifyingGlass,
+  faMosque,
+  faPersonPraying,
+  faUser,
+} from "@fortawesome/free-solid-svg-icons";
 import { getGeneralDoubts, type GeneralDoubt } from "../../services/dashboardService";
 import { translateQuestionForDisplay } from "../../services/askService";
+import {
+  formatPrayerTime,
+  getPrayerTimeMinutes,
+  getPrayerTimes,
+  PRAYER_TIME_FIELDS,
+} from "../../services/prayerTimeService";
+
+const mobileMenuItems = [
+  // { label: "Home", path: "/", icon: faHouse },
+  { label: "Practice", path: "/practice", icon: faMosque },
+  { label: "Prayer", path: "/Practice/salah", icon: faPersonPraying },
+  { label: "Dua", path: "/Practice/dua", icon: faHandsPraying },
+  { label: "At-Tibyan", path: "/quran", icon: faBookOpen },
+  // { label: "Qibla", path: "/practice", icon: faCompass },
+  // { label: "99 Names", path: "/explore", icon: faListOl },
+  // { label: "Counter", path: "/Practice/dua", icon: faRepeat },
+  // { label: "Calendar", path: "/practice", icon: faCalendarDays },
+  // { label: "Tracker", path: "/practice", icon: faClipboardCheck },
+  // { label: "Letters", path: "/explore", icon: faEnvelope },
+  { label: "Search", path: "/search", icon: faMagnifyingGlass },
+  { label: "Settings", path: "/settings", icon: faGear },
+  { label: "About", path: "/about", icon: faCircleInfo },
+  { label: "Admin", path: "/admin", icon: faUser },
+];
 
 function getSelectedLanguage() {
   const translationCookie = document.cookie
     .split("; ")
     .find((cookie) => cookie.startsWith("googtrans="));
 
-  return translationCookie?.split("/").filter(Boolean).at(-1) ?? "ta";
+  return translationCookie?.split("/").filter(Boolean).at(-1) ?? "en";
 }
 
 const knowledgeVideos = [
-  {
-    id: "RJDRSD7-gm0",
-    url: "https://youtu.be/RJDRSD7-gm0?si=arnixdxx2tUkRGNc",
-  },
-  {
-    id: "sTeCLi3ymCU",
-    url: "https://youtu.be/sTeCLi3ymCU?si=afa-MfSKNfAsYEMk",
-  },
-  {
-    id: "FI3Wa3JEw7c",
-    url: "https://youtu.be/FI3Wa3JEw7c?si=U1UBvtKMlBVDuRuS",
-  },
-  {
-    id: "ONfFRp-V0Y0",
-    url: "https://youtu.be/ONfFRp-V0Y0?si=PJqJxGRgvyjD6x9J",
-  },
-  {
-    id: "NbN2QWcr-TU",
-    url: "https://youtu.be/NbN2QWcr-TU?si=0rXSviwZEQsA1rS3",
-  },
-  {
-    id: "uqRnM63DHq4",
-    url: "https://youtu.be/uqRnM63DHq4?si=NGivye_uUnwOCpxD",
-  },
-  {
-    id: "cCSRnSu7ML8",
-    url: "https://youtu.be/cCSRnSu7ML8?si=tRCVINRwPPokJOOB",
-  },
+  { id: "RJDRSD7-gm0" },
+  { id: "sTeCLi3ymCU" },
+  { id: "FI3Wa3JEw7c" },
+  { id: "ONfFRp-V0Y0" },
+  { id: "NbN2QWcr-TU" },
+  { id: "uqRnM63DHq4" },
+  { id: "cCSRnSu7ML8" },
 ];
 
 const answerTranslationLength = 100;
+const essentialFactsTranslationCache = new Map<string, string>();
+
+async function translateEssentialFactText(
+  text: string,
+  language: string,
+): Promise<string> {
+  const cacheKey = `${language}:${text}`;
+  const cachedTranslation = essentialFactsTranslationCache.get(cacheKey);
+  if (cachedTranslation !== undefined) {
+    return cachedTranslation;
+  }
+
+  const translatedText = await translateQuestionForDisplay(text, language, "ta");
+  essentialFactsTranslationCache.set(cacheKey, translatedText);
+  return translatedText;
+}
 
 export default function Home() {
   const [activeSlide, setActiveSlide] = useState(0);
+  const [prayerNow, setPrayerNow] = useState(() => new Date());
+  const [prayerTimes, setPrayerTimes] = useState(getPrayerTimes);
   const [generalDoubts, setGeneralDoubts] = useState<GeneralDoubt[]>([]);
   const [displayDoubts, setDisplayDoubts] = useState<GeneralDoubt[]>([]);
   const [rotationIndex, setRotationIndex] = useState(0);
@@ -53,8 +91,13 @@ export default function Home() {
   const [generalDoubtsLoading, setGeneralDoubtsLoading] = useState(true);
   const [translationLoading, setTranslationLoading] = useState(false);
   const [generalDoubtsError, setGeneralDoubtsError] = useState("");
-  const [translationError, setTranslationError] = useState("");
+  const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const videoCarouselRef = useRef<HTMLDivElement>(null);
+  const videoCloseButtonRef = useRef<HTMLButtonElement>(null);
+  const lastVideoInteractionAt = useRef(0);
+  const promoPointerStart = useRef<number | null>(null);
+  const suppressPromoClick = useRef(false);
+  const promoClickResetTimer = useRef<number | null>(null);
 
   const promoSlides = [
     { eyebrow: "TODAY'S KNOWLEDGE", title: "Read the Quran every day", action: "Read now", link: "/quran", tone: "promo-green" },
@@ -62,12 +105,54 @@ export default function Home() {
     { eyebrow: "PRACTICAL GUIDANCE", title: "Turn faith into everyday action", action: "Explore now", link: "/practice", tone: "promo-amber" },
   ];
 
+  const handlePromoPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    promoPointerStart.current = event.clientX;
+  };
+
+  const handlePromoPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    const pointerStart = promoPointerStart.current;
+    promoPointerStart.current = null;
+    if (pointerStart === null) return;
+
+    const delta = event.clientX - pointerStart;
+    if (Math.abs(delta) < 40) return;
+
+    setActiveSlide((current) =>
+      (current + (delta < 0 ? 1 : -1) + promoSlides.length) % promoSlides.length,
+    );
+    suppressPromoClick.current = true;
+    if (promoClickResetTimer.current !== null) {
+      window.clearTimeout(promoClickResetTimer.current);
+    }
+    promoClickResetTimer.current = window.setTimeout(() => {
+      suppressPromoClick.current = false;
+      promoClickResetTimer.current = null;
+    }, 400);
+  };
+
+  const handlePromoClickCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!suppressPromoClick.current) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    suppressPromoClick.current = false;
+    if (promoClickResetTimer.current !== null) {
+      window.clearTimeout(promoClickResetTimer.current);
+      promoClickResetTimer.current = null;
+    }
+  };
+
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setActiveSlide((current) => (current + 1) % promoSlides.length);
-    }, 4500);
+    const timer = window.setInterval(() => setPrayerNow(new Date()), 30_000);
     return () => window.clearInterval(timer);
-  }, [promoSlides.length]);
+  }, []);
+
+  useEffect(() => {
+    const updatePrayerTimes = () => setPrayerTimes(getPrayerTimes());
+    window.addEventListener("prayer-times-change", updatePrayerTimes);
+    return () => window.removeEventListener("prayer-times-change", updatePrayerTimes);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -111,7 +196,6 @@ export default function Home() {
 
     const translateDoubts = async () => {
       setTranslationLoading(true);
-      setTranslationError("");
 
       try {
         if (selectedLanguage === "ta") {
@@ -119,30 +203,53 @@ export default function Home() {
           return;
         }
 
-        const translatedDoubts = await Promise.all(
-          generalDoubts.map(async (doubt) => {
-            const [translatedQuestion, translatedAnswer] = await Promise.all([
-              translateQuestionForDisplay(doubt.doubts, selectedLanguage, "ta"),
-              translateQuestionForDisplay(
-                doubt.answer.slice(0, answerTranslationLength),
-                selectedLanguage,
-                "ta",
-              ),
-            ]);
+        const translateWithRetry = async (text: string) => {
+          if (!active) return text;
 
-            return {
-              ...doubt,
-              doubts: translatedQuestion,
-              answer: translatedAnswer,
-            };
-          }),
-        );
+          try {
+            return await translateEssentialFactText(text, selectedLanguage);
+          } catch (firstError: unknown) {
+            if (!active) return text;
 
-        if (active) setDisplayDoubts(translatedDoubts);
+            await new Promise<void>((resolve) => {
+              window.setTimeout(resolve, 400);
+            });
+            if (!active) return text;
+
+            try {
+              return await translateEssentialFactText(text, selectedLanguage);
+            } catch (retryError: unknown) {
+              console.error("Unable to translate an essential fact.", {
+                firstError,
+                retryError,
+              });
+              return text;
+            }
+          }
+        };
+
+        const translatedDoubts: GeneralDoubt[] = [];
+        for (const doubt of generalDoubts) {
+          if (!active) return;
+
+          const translatedQuestion = await translateWithRetry(doubt.doubts);
+          const translatedAnswer = await translateWithRetry(
+            doubt.answer.slice(0, answerTranslationLength),
+          );
+          translatedDoubts.push({
+            ...doubt,
+            doubts: translatedQuestion,
+            answer: translatedAnswer,
+          });
+        }
+
+        if (active) {
+          setDisplayDoubts(translatedDoubts);
+        }
       } catch (error: unknown) {
         console.error(error);
         if (active) {
-          setTranslationError("Unable to translate essential questions and facts.");
+          setDisplayDoubts(generalDoubts);
         }
       } finally {
         if (active) setTranslationLoading(false);
@@ -166,56 +273,71 @@ export default function Home() {
     return () => window.clearInterval(timer);
   }, [displayDoubts.length]);
 
+  useEffect(() => {
+    if (!activeVideoId) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    videoCloseButtonRef.current?.focus();
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setActiveVideoId(null);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [activeVideoId]);
+
   const visibleDoubts = Array.from(
     { length: Math.min(2, displayDoubts.length) },
     (_, index) => displayDoubts[(rotationIndex + index) % displayDoubts.length],
   );
 
-  const scrollVideos = (direction: -1 | 1) => {
+  const scrollVideos = (direction: -1 | 1, automatic = false) => {
     const carousel = videoCarouselRef.current;
-    const firstCard = carousel?.querySelector<HTMLElement>(".knowledge-video-card");
+    const cards = carousel?.querySelectorAll<HTMLElement>(".knowledge-video-card");
+    const firstCard = cards?.[0];
 
     if (!carousel || !firstCard) return;
 
     const gap = Number.parseFloat(window.getComputedStyle(carousel).columnGap) || 0;
-    carousel.scrollBy({
-      left: direction * (firstCard.offsetWidth + gap),
-      behavior: "smooth",
-    });
+    const step = firstCard.offsetWidth + gap;
+    const maxScroll = Math.max(0, carousel.scrollWidth - carousel.clientWidth);
+
+    if (!automatic) lastVideoInteractionAt.current = Date.now();
+
+    if (direction > 0 && carousel.scrollLeft >= maxScroll - 1) {
+      carousel.scrollTo({ left: 0, behavior: "smooth" });
+    } else if (direction < 0 && carousel.scrollLeft <= 1) {
+      carousel.scrollTo({ left: maxScroll, behavior: "smooth" });
+    } else {
+      carousel.scrollBy({ left: direction * step, behavior: "smooth" });
+    }
   };
 
   useEffect(() => {
     const carousel = videoCarouselRef.current;
     if (!carousel) return;
 
+    const recordInteraction = () => {
+      lastVideoInteractionAt.current = Date.now();
+    };
     const advanceCarousel = () => {
-      const firstSet = carousel.querySelector<HTMLElement>(".knowledge-video-set");
-      const firstCard = carousel.querySelector<HTMLElement>(".knowledge-video-card");
-      if (!firstSet || !firstCard) return;
-
-      const gap = Number.parseFloat(window.getComputedStyle(firstSet).columnGap) || 0;
-      carousel.scrollBy({
-        left: firstCard.offsetWidth + gap,
-        behavior: "smooth",
-      });
+      if (Date.now() - lastVideoInteractionAt.current < 5000) return;
+      scrollVideos(1, true);
     };
 
-    const handleScroll = () => {
-      const firstSet = carousel.querySelector<HTMLElement>(".knowledge-video-set");
-      if (!firstSet) return;
-
-      const loopDistance = firstSet.offsetWidth + (Number.parseFloat(window.getComputedStyle(carousel).columnGap) || 0);
-      if (carousel.scrollLeft >= loopDistance) {
-        carousel.scrollLeft -= loopDistance;
-      }
-    };
-
-    const timer = window.setInterval(advanceCarousel, 3000);
-    carousel.addEventListener("scroll", handleScroll, { passive: true });
+    const timer = window.setInterval(advanceCarousel, 3500);
+    carousel.addEventListener("pointerdown", recordInteraction, { passive: true });
 
     return () => {
       window.clearInterval(timer);
-      carousel.removeEventListener("scroll", handleScroll);
+      carousel.removeEventListener("pointerdown", recordInteraction);
     };
   }, []);
 
@@ -223,7 +345,16 @@ export default function Home() {
     <div className="home-page">
 
       {/* Promo Slider */}
-      <section className="mobile-promo" aria-label="Featured content">
+      <section
+        className="mobile-promo"
+        aria-label="Featured content"
+        onPointerDown={handlePromoPointerDown}
+        onPointerUp={handlePromoPointerUp}
+        onPointerCancel={() => {
+          promoPointerStart.current = null;
+        }}
+        onClickCapture={handlePromoClickCapture}
+      >
         <div className="promo-track" style={{ transform: `translateX(-${activeSlide * 100}%)` }}>
           {promoSlides.map((slide) => (
             <Link to={slide.link} className={`promo-slide ${slide.tone}`} key={slide.title}>
@@ -233,12 +364,56 @@ export default function Home() {
             </Link>
           ))}
         </div>
-        <div className="promo-dots" aria-hidden="true">
+        <div className="promo-dots" role="group" aria-label="Featured slides">
           {promoSlides.map((slide, index) => (
-            <span className={index === activeSlide ? "active" : ""} key={slide.tone} />
+            <button
+              type="button"
+              className={index === activeSlide ? "active" : ""}
+              key={slide.tone}
+              aria-label={`Show slide ${index + 1}: ${slide.title}`}
+              aria-pressed={index === activeSlide}
+              onClick={() => setActiveSlide(index)}
+            />
           ))}
         </div>
       </section>
+
+      <nav className="mobile-app-menu" aria-label="Application menu">
+        {mobileMenuItems.map((item) => (
+          <Link className="mobile-app-menu-item" to={item.path} key={item.label}>
+            <span className="mobile-app-menu-icon">
+              <FontAwesomeIcon icon={item.icon} aria-hidden="true" />
+            </span>
+            <small>{item.label}</small>
+          </Link>
+        ))}
+      </nav>
+
+      <Link to="/practice" className="mobile-prayer-tracker" aria-label="Open prayer tracker">
+        <div className="mobile-prayer-tracker-heading">
+          <strong>Prayer Tracker</strong>
+          <span aria-hidden="true">📊 <b>›</b></span>
+        </div>
+        <div className="mobile-prayer-tracker-row">
+          {PRAYER_TIME_FIELDS.map(({ key, label }) => {
+            const currentMinutes = prayerNow.getHours() * 60 + prayerNow.getMinutes();
+            const prayerTime = prayerTimes[key];
+            const isComplete = currentMinutes >= getPrayerTimeMinutes(prayerTime);
+            return (
+              <div
+                className={`mobile-prayer-track${isComplete ? " is-complete" : ""}`}
+                key={key}
+              >
+                <strong>{label}</strong>
+                <small>{formatPrayerTime(prayerTime)}</small>
+                <span aria-label={`${label} ${isComplete ? "completed" : "pending"}`}>
+                  {isComplete ? "✓" : ""}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </Link>
 
 
       {/* Islamic knowledge videos */}
@@ -252,62 +427,97 @@ export default function Home() {
               Improve Islamic knowledge
             </h2>
           </div>
-          <div className="knowledge-carousel-controls" aria-label="Video carousel controls">
-            <button type="button" onClick={() => scrollVideos(-1)} aria-label="Previous videos">
+          <div
+            className="knowledge-carousel-controls notranslate"
+            aria-label="Video carousel controls"
+            translate="no"
+          >
+            <button type="button" onClick={() => scrollVideos(-1)} aria-label="Previous videos" translate="no">
               ←
             </button>
-            <button type="button" onClick={() => scrollVideos(1)} aria-label="Next videos">
+            <button type="button" onClick={() => scrollVideos(1)} aria-label="Next videos" translate="no">
               →
             </button>
           </div>
         </div>
 
         <div className="knowledge-video-carousel" ref={videoCarouselRef} aria-label="Islamic knowledge videos">
-          {[0, 1].map((setIndex) => (
-            <div className="knowledge-video-set" key={setIndex} aria-hidden={setIndex === 1}>
-              {knowledgeVideos.map((video, index) => (
-                <a
-                  className="knowledge-video-card"
-                  href={video.url}
-                  key={video.id}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  tabIndex={setIndex === 1 ? -1 : undefined}
-                  aria-label={setIndex === 0 ? `Watch Islamic knowledge video ${index + 1} on YouTube` : undefined}
-                >
-                  <img
-                    src={`https://img.youtube.com/vi/${video.id}/hqdefault.jpg`}
-                    alt={setIndex === 0 ? `Islamic knowledge video ${index + 1}` : ""}
-                    loading="lazy"
-                  />
-                </a>
-              ))}
-            </div>
+          {knowledgeVideos.map((video, index) => (
+            <button
+              type="button"
+              className="knowledge-video-card"
+              key={video.id}
+              aria-label={`Watch Islamic knowledge video ${index + 1} on YouTube`}
+              onClick={() => setActiveVideoId(video.id)}
+            >
+              <img
+                src={`https://img.youtube.com/vi/${video.id}/hqdefault.jpg`}
+                alt={`Islamic knowledge video ${index + 1}`}
+                loading="lazy"
+              />
+            </button>
           ))}
         </div>
       </section>
+
+      {activeVideoId && (
+        <div
+          className="knowledge-video-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setActiveVideoId(null);
+            }
+          }}
+        >
+          <section
+            className="knowledge-video-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="knowledge-video-modal-title"
+          >
+            <header className="knowledge-video-modal-header">
+              <h2 id="knowledge-video-modal-title">Islamic knowledge video</h2>
+              <button
+                ref={videoCloseButtonRef}
+                type="button"
+                aria-label="Close video"
+                onClick={() => setActiveVideoId(null)}
+              >
+                ×
+              </button>
+            </header>
+            <div className="knowledge-video-frame">
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${activeVideoId}?autoplay=1&rel=0`}
+                title="Islamic knowledge video"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            </div>
+          </section>
+        </div>
+      )}
 
 
       <section className="daily-doubts-section">
         <h2>Essential Questions and Facts</h2>
         <div className="daily-doubts-grid">
-          {generalDoubtsError || translationError ? (
-            <p role="alert">{generalDoubtsError || translationError}</p>
+          {generalDoubtsError ? (
+            <p role="alert">{generalDoubtsError}</p>
           ) : generalDoubtsLoading || translationLoading ? (
             <p>Loading essential questions and facts...</p>
           ) : visibleDoubts.length > 0 ? (
             visibleDoubts.map((doubt, index) => (
-              <div
+              <Link
+                to="/explore"
                 className={`daily-doubt-card daily-doubt-card--${index === 0 ? "purple" : "green"}${displayDoubts.length > 2 ? " daily-doubt-card--rotating" : ""}`}
                 key={`${doubt.id}-${rotationIndex}`}
               >
                 <span>General Info</span>
                 <h3>{doubt.doubts}</h3>
                 <p>{doubt.answer.slice(0, 30)}...</p>
-                <Link to="/explore" className="essential-btn">
-                  Start Exploring →
-                </Link>
-              </div>
+              </Link>
             ))
           ) : (
             <p>No essential questions and facts are available.</p>
