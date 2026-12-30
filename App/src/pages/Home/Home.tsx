@@ -378,7 +378,7 @@ export default function Home() {
         </div>
       </section>
 
-      <nav className="mobile-app-menu" aria-label="Application menu">
+      <nav className="mobile-app-menu" aria-label="Application menu" style={{ display: 'none' }} >
         {mobileMenuItems.map((item) => (
           <Link className="mobile-app-menu-item" to={item.path} key={item.label}>
             <span className="mobile-app-menu-icon">
