@@ -29,6 +29,25 @@ const categoryIcons = [
   faCompass,
 ];
 
+const additionalCards = [
+  {
+    title: "அத்தியாவசிய கேள்விகள்",
+    description:
+      "இஸ்லாமிய உண்மைகளையும் உங்கள் சந்தேகங்களுக்கான பதில்களையும் அறிந்துகொள்ளுங்கள்.",
+    action: "கேள்விகளைக் காண்க",
+    path: "/essential-questions",
+    icon: faLightbulb,
+  },
+  {
+    title: "மடக்கோலைகள்",
+    description:
+      "திருக்குர்ஆன் வழங்கும் பல்வேறு வாழ்வியல் வழிகாட்டுதல்களை அறிமுகப்படுத்தும் மடக்கோலைகளைப் படியுங்கள்.",
+    action: "மேலும் படிக்க",
+    path: "/madakkolaigal",
+    icon: faFileLines,
+  },
+];
+
 export default function Explore() {
 
   const [categories, setCategories] = useState<Category[]>(fallbackCategories);
@@ -123,6 +142,16 @@ export default function Explore() {
             </Link>
           );
         })}
+        {additionalCards.map((card) => (
+          <Link to={card.path} className="category-card" key={card.title}>
+            <div className="category-icon">
+              <FontAwesomeIcon icon={card.icon} aria-hidden="true" />
+            </div>
+            <h3>{card.title}</h3>
+            <p>{card.description}</p>
+            <span>{card.action} →</span>
+          </Link>
+        ))}
       </div>
     </div>
   );

@@ -11,10 +11,12 @@ import Admin from "../pages/Admin/Admin";
 import Settings from "../pages/Settings/Settings";
 
 import Explore from "../pages/Explore/Explore";
+import EssentialQuestions from "../pages/Explore/EssentialQuestions";
 import Topic from "../pages/Explore/Topic";
 import Article from "../pages/Explore/Article";
 import Belief from "../pages/Explore/Belief";
 import BeliefBook from "../pages/Explore/BeliefBook";
+import Madakkolaigal from "../pages/Explore/Madakkolaigal";
 
 
 import Practice from "../pages/Practice/Practice";
@@ -33,6 +35,9 @@ export default function AppRoutes() {
       <Route element={<MainLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/explore" element={<Explore />} />
+        <Route path="/essential-questions" element={<EssentialQuestions />} />
+        <Route path="/madakkolaigal" element={<Madakkolaigal />} />
+        <Route path="/madakkolaigal/:pamphletId" element={<Madakkolaigal />} />
         <Route path="/topic/:slug" element={<Topic />} />
         <Route path="/Explore/article" element={<Article />} />
         <Route path="/Explore/belief" element={<Belief />} />

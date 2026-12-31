@@ -6,6 +6,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { LoadingProvider, useGlobalLoading } from "./context/LoadingContext";
 
 const MOBILE_SPLASH_STORAGE_KEY = "help-pro-installed-mobile-splash-shown";
+const SHOW_DESKTOP_MOBILE_NOTICE = true; // Set false to show the app on desktop again.
 
 function shouldShowMobileInstallSplash() {
   const isMobile = window.matchMedia("(max-width: 768px)").matches;
@@ -103,14 +104,21 @@ function MobileInstallSplash() {
 
 function App() {
   return (
-    <LoadingProvider>
-      <ThemeProvider>
-        <BrowserRouter>
-          <AppRoutes />
-          <MobileInstallSplash />
-        </BrowserRouter>
-      </ThemeProvider>
-    </LoadingProvider>
+    <div className={`app-root${SHOW_DESKTOP_MOBILE_NOTICE ? " app-root--mobile-notice" : ""}`}>
+      <div className="desktop-mobile-notice" role="status">
+        <p>This project is designed for mobile. Open it on your phone for the best experience.</p>
+      </div>
+      <div className="app-shell">
+        <LoadingProvider>
+          <ThemeProvider>
+            <BrowserRouter>
+              <AppRoutes />
+              <MobileInstallSplash />
+            </BrowserRouter>
+          </ThemeProvider>
+        </LoadingProvider>
+      </div>
+    </div>
   );
 }
 

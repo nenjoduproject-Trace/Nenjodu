@@ -54,6 +54,30 @@
   --shadow: rgba(0, 0, 0, 0.3);
 }
 
+:root[data-theme="custom"] {
+  --primary: #102f70;
+  --primary-dark: #0b285f;
+  --secondary: #d6a52b;
+  --card-hover-text: #102f70;
+  --accent-green: #075b25;
+  --accent-green-dark: #06481f;
+  --background: #ffffff;
+  --card: #fff9e9;
+  --text: #102f70;
+  --muted: #53645d;
+  --border: #eed79b;
+  --surface: #ffffff;
+  --surface-soft: #fff9e9;
+  --input: #ffffff;
+  --on-primary: #ffffff;
+  --doubt-card-text: #102f70;
+  --hero-start: #fff9e9;
+  --hero-end: #fcf4dd;
+  --featured-start: #fff9e9;
+  --featured-end: #fcf4dd;
+  --shadow: rgba(16, 47, 112, 0.08);
+}
+
 body {
   font-family:
     "DM Sans",

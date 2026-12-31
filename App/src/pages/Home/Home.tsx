@@ -19,6 +19,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { getGeneralDoubts, type GeneralDoubt } from "../../services/dashboardService";
 import { translateQuestionForDisplay } from "../../services/askService";
+import { madakkolaigalPamphlets } from "../../data/madakkolaigal";
 import {
   formatPrayerTime,
   getPrayerTimeMinutes,
@@ -49,17 +50,14 @@ function getSelectedLanguage() {
     .split("; ")
     .find((cookie) => cookie.startsWith("googtrans="));
 
-  return translationCookie?.split("/").filter(Boolean).at(-1) ?? "en";
+  return translationCookie?.split("/").filter(Boolean).at(-1) ?? "ta";
 }
 
 const knowledgeVideos = [
-  { id: "RJDRSD7-gm0" },
-  { id: "sTeCLi3ymCU" },
-  { id: "FI3Wa3JEw7c" },
-  { id: "ONfFRp-V0Y0" },
-  { id: "NbN2QWcr-TU" },
-  { id: "uqRnM63DHq4" },
-  { id: "cCSRnSu7ML8" },
+  { id: "JpzCvG-H8c0" },
+  { id: "r_5PIq5wN6U" },
+  { id: "sH363Vl8N18" },
+  { id: "MXhEegdNXXw" },
 ];
 
 const answerTranslationLength = 100;
@@ -80,12 +78,18 @@ async function translateEssentialFactText(
   return translatedText;
 }
 
+function getRandomDoubt(doubts: GeneralDoubt[]): GeneralDoubt | null {
+  if (doubts.length === 0) return null;
+  return doubts[Math.floor(Math.random() * doubts.length)];
+}
+
 export default function Home() {
   const [activeSlide, setActiveSlide] = useState(0);
   const [prayerNow, setPrayerNow] = useState(() => new Date());
   const [prayerTimes, setPrayerTimes] = useState(getPrayerTimes);
   const [generalDoubts, setGeneralDoubts] = useState<GeneralDoubt[]>([]);
   const [displayDoubts, setDisplayDoubts] = useState<GeneralDoubt[]>([]);
+  const [, setRandomDoubt] = useState<GeneralDoubt | null>(null);
   const [rotationIndex, setRotationIndex] = useState(0);
   const [selectedLanguage, setSelectedLanguage] = useState(getSelectedLanguage);
   const [generalDoubtsLoading, setGeneralDoubtsLoading] = useState(true);
@@ -100,7 +104,8 @@ export default function Home() {
   const promoClickResetTimer = useRef<number | null>(null);
 
   const promoSlides = [
-    { eyebrow: "TODAY'S KNOWLEDGE", title: "Read the Quran every day", action: "Read now", link: "/quran", tone: "promo-green" },
+    { eyebrow: "CURRENT CAMPAGIN", title: "திருக்குர்ஆன்: வாழ்வியல் வழிகாட்டுதல்கள்", action: "Read now", link: "/madakkolaigal", tone: "promo-green", image: "/assets/campaign.jpeg" },
+    { eyebrow: "TODAY'S KNOWLEDGE", title: "Read the Quran every day", action: "Read now", link: "/quran", tone: "promo-green"},
     { eyebrow: "ASK WITH CONFIDENCE", title: "Find clarity in your questions", action: "Ask Islam", link: "/ask", tone: "promo-blue" },
     { eyebrow: "PRACTICAL GUIDANCE", title: "Turn faith into everyday action", action: "Explore now", link: "/practice", tone: "promo-amber" },
   ];
@@ -200,6 +205,7 @@ export default function Home() {
       try {
         if (selectedLanguage === "ta") {
           setDisplayDoubts(generalDoubts);
+          setRandomDoubt(getRandomDoubt(generalDoubts));
           return;
         }
 
@@ -245,11 +251,13 @@ export default function Home() {
 
         if (active) {
           setDisplayDoubts(translatedDoubts);
+          setRandomDoubt(getRandomDoubt(translatedDoubts));
         }
       } catch (error: unknown) {
         console.error(error);
         if (active) {
           setDisplayDoubts(generalDoubts);
+          setRandomDoubt(getRandomDoubt(generalDoubts));
         }
       } finally {
         if (active) setTranslationLoading(false);
@@ -262,6 +270,15 @@ export default function Home() {
       active = false;
     };
   }, [generalDoubts, generalDoubtsError, generalDoubtsLoading, selectedLanguage]);
+
+  useEffect(() => {
+    if (displayDoubts.length <= 1) return;
+
+    const timer = window.setInterval(() => {
+      setRandomDoubt(getRandomDoubt(displayDoubts));
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [displayDoubts]);
 
   useEffect(() => {
     if (displayDoubts.length <= 2) return;
@@ -357,7 +374,12 @@ export default function Home() {
       >
         <div className="promo-track" style={{ transform: `translateX(-${activeSlide * 100}%)` }}>
           {promoSlides.map((slide) => (
-            <Link to={slide.link} className={`promo-slide ${slide.tone}`} key={slide.title}>
+            <Link
+              to={slide.link}
+              className={`promo-slide ${slide.tone}${slide.image ? " promo-slide--image" : ""}`}
+              key={slide.title}
+              style={slide.image ? { backgroundImage: `url("${slide.image}")` } : undefined}
+            >
               <span>{slide.eyebrow}</span>
               <strong>{slide.title}</strong>
               <small>{slide.action} <b>→</b></small>
@@ -388,6 +410,39 @@ export default function Home() {
           </Link>
         ))}
       </nav>
+
+      <section className="dashboard-feature-grid" aria-label="Featured reminders">
+        {madakkolaigalPamphlets.map((pamphlet) => (
+          <Link
+            className="dashboard-feature-card"
+            to={`/madakkolaigal/${pamphlet.slug}`}
+            key={pamphlet.slug}
+            aria-label={`Read ${pamphlet.title}`}
+          >
+            <img
+              src={`/assets/dashboard/${pamphlet.dashboardImage}`}
+              alt={pamphlet.title}
+              loading="lazy"
+            />
+          </Link>
+        ))}
+        {/* <article className="dashboard-feature-card dashboard-random-card">
+          <strong>Random thought</strong>
+          {randomDoubt ? (
+            <>
+              <p>{randomDoubt.doubts}</p>
+              <small>{randomDoubt.answer.slice(0, 70)}{randomDoubt.answer.length > 70 ? "..." : ""}</small>
+            </>
+          ) : (
+            <p>
+              {generalDoubtsError ||
+                (generalDoubtsLoading || translationLoading
+                  ? "Finding a random fact..."
+                  : "No facts available right now.")}
+            </p>
+          )}
+        </article> */}
+      </section>
 
       <Link to="/practice" className="mobile-prayer-tracker" aria-label="Open prayer tracker">
         <div className="mobile-prayer-tracker-heading">
@@ -510,7 +565,7 @@ export default function Home() {
           ) : visibleDoubts.length > 0 ? (
             visibleDoubts.map((doubt, index) => (
               <Link
-                to="/explore"
+                to="/essential-questions"
                 className={`daily-doubt-card daily-doubt-card--${index === 0 ? "purple" : "green"}${displayDoubts.length > 2 ? " daily-doubt-card--rotating" : ""}`}
                 key={`${doubt.id}-${rotationIndex}`}
               >

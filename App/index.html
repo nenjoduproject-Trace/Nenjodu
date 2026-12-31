@@ -27,6 +27,10 @@
         backdrop-filter: blur(7px);
       }
 
+      html.translation-pending .bottom-nav {
+        visibility: hidden;
+      }
+
       #translation-preloader img {
         width: 120px;
         height: 120px;
@@ -41,9 +45,14 @@
         ?.split("/")
         .filter(Boolean)
         .at(-1);
-      if (["ta", "ml", "te", "kn", "hi"].includes(savedTranslation)) {
+      const supportedLanguages = ["en", "ta", "ml", "te", "kn", "hi"];
+      const initialLanguage = supportedLanguages.includes(savedTranslation) ? savedTranslation : "ta";
+      if (initialLanguage !== savedTranslation) {
+        document.cookie = `googtrans=/en/${initialLanguage}; path=/; max-age=31536000; samesite=lax`;
+      }
+      if (initialLanguage !== "en") {
         document.documentElement.classList.add("translation-pending");
-        document.documentElement.dataset.pendingLanguage = savedTranslation;
+        document.documentElement.dataset.pendingLanguage = initialLanguage;
       }
     </script>
   </head>

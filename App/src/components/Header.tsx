@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBookAtlas, faCheck, faGlobe, faMoon, faSun, faUser } from "@fortawesome/free-solid-svg-icons";
-import { useTheme } from "../context/ThemeContext";
+import { faBookAtlas, faCheck, faGlobe, faMoon, faPalette, faSun, faUser } from "@fortawesome/free-solid-svg-icons";
+import { useTheme, type Theme } from "../context/ThemeContext";
 import { useGlobalLoading } from "../context/LoadingContext";
 
 declare global {
@@ -26,6 +26,12 @@ const languages = [
   { code: "te", label: "Telugu" },
   { code: "kn", label: "Kannada" },
   { code: "hi", label: "Hindi" },
+];
+
+const themes: { value: Theme; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "custom", label: "Custom" },
 ];
 
 const translatedLanguageScripts: Partial<Record<string, RegExp>> = {
@@ -52,10 +58,10 @@ function getSavedLanguage() {
   const languageCode = translationCookie?.split("=")[1]?.split("/").filter(Boolean).at(-1);
 
   if (languageCode) {
-    return languages.find(({ code }) => code === languageCode)?.code ?? "en";
+    return languages.find(({ code }) => code === languageCode)?.code ?? "ta";
   }
 
-  return "en";
+  return "ta";
 }
 
 function notifyLanguageChange(languageCode: string) {
@@ -65,12 +71,14 @@ function notifyLanguageChange(languageCode: string) {
 }
 
 export default function Header() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { beginLoading, isLoading } = useGlobalLoading();
   const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false);
+  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
   const [translatorStatus, setTranslatorStatus] = useState<"loading" | "ready" | "error">("loading");
   const [selectedLanguage, setSelectedLanguage] = useState(getSavedLanguage);
   const languageControlRef = useRef<HTMLDivElement>(null);
+  const themeControlRef = useRef<HTMLDivElement>(null);
   const initialTranslationText = useRef<string | null>(null);
 
   useEffect(() => {
@@ -204,6 +212,26 @@ export default function Header() {
     };
   }, [isLanguageMenuOpen]);
 
+  useEffect(() => {
+    if (!isThemeMenuOpen) return;
+
+    const closeMenuOnOutsideClick = (event: MouseEvent) => {
+      if (!themeControlRef.current?.contains(event.target as Node)) {
+        setIsThemeMenuOpen(false);
+      }
+    };
+    const closeMenuOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsThemeMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", closeMenuOnOutsideClick);
+    document.addEventListener("keydown", closeMenuOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeMenuOnOutsideClick);
+      document.removeEventListener("keydown", closeMenuOnEscape);
+    };
+  }, [isThemeMenuOpen]);
+
   const selectLanguage = (languageCode: string) => {
     const translateSelect = document.querySelector<HTMLSelectElement>(
       "#google_translate_element select.goog-te-combo",
@@ -299,6 +327,37 @@ export default function Header() {
     });
   };
 
+  const selectTheme = (selectedTheme: Theme) => {
+    setIsThemeMenuOpen(false);
+    if (selectedTheme === theme) return;
+
+    const releaseLoading = beginLoading();
+    let isFinished = false;
+    let fallbackTimer: number;
+    const observer = new MutationObserver(() => {
+      if (document.documentElement.dataset.theme !== selectedTheme || isFinished) {
+        return;
+      }
+
+      isFinished = true;
+      observer.disconnect();
+      window.clearTimeout(fallbackTimer);
+      window.requestAnimationFrame(releaseLoading);
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    fallbackTimer = window.setTimeout(() => {
+      if (isFinished) return;
+      isFinished = true;
+      observer.disconnect();
+      console.error("The selected theme was not applied in time.");
+      releaseLoading();
+    }, 5000);
+    setTheme(selectedTheme);
+  };
+
   return (
     <header className="header">
 
@@ -314,41 +373,38 @@ export default function Header() {
 
       <nav className="desktop-nav" inert={isLoading}>
 
-        <button
-          type="button"
-          className="theme-toggle"
-          onClick={() => {
-            const releaseLoading = beginLoading();
-            const nextTheme = theme === "light" ? "dark" : "light";
-            let isFinished = false;
-            let fallbackTimer: number;
-            const observer = new MutationObserver(() => {
-              if (document.documentElement.dataset.theme !== nextTheme || isFinished) {
-                return;
-              }
-
-              isFinished = true;
-              observer.disconnect();
-              window.clearTimeout(fallbackTimer);
-              window.requestAnimationFrame(releaseLoading);
-            });
-            observer.observe(document.documentElement, {
-              attributes: true,
-              attributeFilter: ["data-theme"],
-            });
-            fallbackTimer = window.setTimeout(() => {
-              if (isFinished) return;
-              isFinished = true;
-              observer.disconnect();
-              console.error("The selected theme was not applied in time.");
-              releaseLoading();
-            }, 5000);
-            toggleTheme();
-          }}
-          aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
-        >
-          <FontAwesomeIcon icon={theme === "light" ? faMoon : faSun} aria-hidden="true" />
-        </button>
+        <div className="theme-control" ref={themeControlRef}>
+          <button
+            type="button"
+            className="theme-toggle"
+            aria-label="Choose theme"
+            aria-haspopup="menu"
+            aria-expanded={isThemeMenuOpen}
+            onClick={() => setIsThemeMenuOpen((isOpen) => !isOpen)}
+          >
+            <FontAwesomeIcon
+              icon={theme === "light" ? faSun : theme === "dark" ? faMoon : faPalette}
+              aria-hidden="true"
+            />
+          </button>
+          {isThemeMenuOpen && (
+            <div className="language-menu theme-menu" role="menu" aria-label="Choose theme">
+              {themes.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={theme === value}
+                  className={theme === value ? "selected" : ""}
+                  onClick={() => selectTheme(value)}
+                >
+                  {label}
+                  {theme === value && <FontAwesomeIcon icon={faCheck} aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div className="language-control notranslate" translate="no" ref={languageControlRef}>
           <button
